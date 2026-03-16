@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamScope — Analytics Twitch</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Clash+Display:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07080d;--s1:#0e0f17;--s2:#14151f;--s3:#1c1d2a;--bd:#252638;--bd2:#32334a;--acc:#5865f2;--acc2:#eb459e;--acc3:#57f287;--acc4:#fee75c;--acc5:#ed4245;--text:#dcddee;--sub:#8e9196;--mono:'DM Mono',monospace;--display:'Clash Display','DM Mono',sans-serif}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);min-height:100vh;overflow-x:hidden}
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(88,101,242,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(88,101,242,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+header{position:sticky;top:0;z-index:200;display:flex;align-items:center;justify-content:space-between;padding:0 32px;height:56px;background:rgba(7,8,13,.9);border-bottom:1px solid var(--bd);backdrop-filter:blur(16px)}
+.logo{font-family:var(--display);font-weight:700;font-size:1.2rem;letter-spacing:-.02em}
+.logo em{color:var(--acc);font-style:normal}
+.hright{display:flex;align-items:center;gap:12px}
+.live-pill{display:none;align-items:center;gap:6px;background:rgba(237,66,69,.12);border:1px solid rgba(237,66,69,.35);border-radius:20px;padding:4px 12px;font-size:.7rem;font-weight:500;color:var(--acc5);letter-spacing:.06em;text-transform:uppercase}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--acc5);animation:blink 1.4s ease infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.user-chip{display:none;align-items:center;gap:8px;font-size:.75rem;color:var(--sub)}
+.av{width:28px;height:28px;border-radius:50%;border:2px solid var(--acc);background:var(--acc2);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:.8rem;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.btn-ghost{padding:5px 12px;background:transparent;border:1px solid var(--bd2);border-radius:4px;color:var(--sub);font-family:var(--mono);font-size:.72rem;cursor:pointer;transition:.15s}
+.btn-ghost:hover{border-color:var(--acc5);color:var(--acc5)}
+#setup{position:relative;z-index:1;min-height:calc(100vh - 56px);display:flex;align-items:center;justify-content:center;padding:40px 20px}
+.setup-wrap{width:100%;max-width:920px}
+.setup-head{text-align:center;margin-bottom:48px}
+.setup-head h1{font-family:var(--display);font-size:clamp(1.8rem,4vw,2.8rem);font-weight:700;line-height:1.1;letter-spacing:-.03em;margin-bottom:12px}
+.setup-head h1 span{color:var(--acc)}
+.setup-head p{color:var(--sub);font-size:.82rem;line-height:1.7}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:640px){.modes{grid-template-columns:1fr}}
+.mode-card{background:var(--s1);border:1px solid var(--bd);border-radius:8px;padding:28px;position:relative;overflow:hidden;transition:border-color .2s}
+.mode-card:hover{border-color:var(--bd2)}
+.mode-card .top-bar{position:absolute;top:0;left:0;right:0;height:3px}
+.mode-card h2{font-family:var(--display);font-size:1.05rem;font-weight:700;margin:10px 0 6px}
+.mode-desc{font-size:.75rem;color:var(--sub);line-height:1.6;margin-bottom:20px}
+.mode-features{display:flex;flex-direction:column;gap:6px;margin-bottom:22px}
+.feat{display:flex;align-items:center;gap:8px;font-size:.72rem}
+.feat .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.feat.on{color:var(--text)}.feat.off{color:var(--sub)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:.62rem;color:var(--sub);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px}
+.field input{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:10px 13px;color:var(--text);font-family:var(--mono);font-size:.82rem;outline:none;transition:border-color .15s}
+.field input:focus{border-color:var(--acc)}
+.field input::placeholder{color:var(--bd2)}
+.btn-connect{width:100%;padding:12px;border:none;border-radius:4px;font-family:var(--display);font-size:.88rem;font-weight:700;cursor:pointer;transition:.2s;text-transform:uppercase;letter-spacing:.04em;margin-top:4px}
+.btn-connect:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn-connect:active{transform:translateY(0)}
+.btn-connect:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.err{font-size:.72rem;color:var(--acc5);margin-top:8px;display:none}
+.notice{margin-top:12px;padding:12px;background:rgba(88,101,242,.07);border:1px solid rgba(88,101,242,.2);border-radius:4px;font-size:.7rem;color:#a5b4fc;line-height:1.7}
+.notice strong{color:#c7d2fe}
+.notice code{background:rgba(88,101,242,.15);padding:1px 5px;border-radius:3px;font-size:.65rem}
+#dash{display:none;position:relative;z-index:1;padding:24px 32px 60px}
+@media(max-width:768px){#dash{padding:16px}}
+.dash-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px;flex-wrap:wrap}
+.broadcaster{display:flex;align-items:center;gap:14px}
+.av-lg{width:48px;height:48px;border-radius:50%;border:2px solid var(--acc);background:linear-gradient(135deg,var(--acc),var(--acc2));display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:1.1rem;overflow:hidden;flex-shrink:0}
+.av-lg img{width:100%;height:100%;object-fit:cover}
+.bname{font-family:var(--display);font-size:1.15rem;font-weight:700}
+.bmeta{font-size:.7rem;color:var(--sub);margin-top:2px}
+.dash-actions{display:flex;gap:8px;align-items:center}
+.btn-refresh{padding:7px 16px;background:rgba(88,101,242,.12);border:1px solid rgba(88,101,242,.3);border-radius:4px;color:var(--acc);font-family:var(--mono);font-size:.72rem;cursor:pointer;transition:.15s}
+.btn-refresh:hover{background:rgba(88,101,242,.2)}
+.tabs{display:flex;gap:2px;margin-bottom:24px;border-bottom:1px solid var(--bd);overflow-x:auto}
+.tab{padding:9px 18px;background:none;border:none;font-family:var(--display);font-size:.78rem;font-weight:600;color:var(--sub);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:.15s}
+.tab:hover{color:var(--text)}.tab.active{color:var(--acc);border-bottom-color:var(--acc)}
+.tab-pane{display:none}.tab-pane.active{display:block}
+.sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:14px;margin-bottom:22px}
+.sc{background:var(--s1);border:1px solid var(--bd);border-radius:6px;padding:18px 20px;position:relative;overflow:hidden;transition:border-color .15s}
+.sc:hover{border-color:var(--bd2)}
+.sc-stripe{position:absolute;left:0;top:0;bottom:0;width:3px}
+.sc-label{font-size:.62rem;color:var(--sub);text-transform:uppercase;letter-spacing:.09em;margin-bottom:8px}
+.sc-val{font-family:var(--display);font-size:1.9rem;font-weight:700;line-height:1;margin-bottom:4px}
+.sc-hint{font-size:.68rem;color:var(--sub)}
+.box{background:var(--s1);border:1px solid var(--bd);border-radius:6px;padding:20px;margin-bottom:16px}
+.box-title{font-size:.65rem;color:var(--sub);text-transform:uppercase;letter-spacing:.09em;margin-bottom:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.bc{display:flex;flex-direction:column;gap:9px}
+.bc-row{display:flex;align-items:center;gap:10px}
+.bc-lbl{font-size:.72rem;width:130px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-track{flex:1;height:18px;background:var(--s3);border-radius:2px;overflow:hidden}
+.bc-fill{height:100%;border-radius:2px;transition:width .8s cubic-bezier(.16,1,.3,1)}
+.bc-num{font-size:.7rem;color:var(--sub);width:36px;text-align:right;flex-shrink:0}
+.chat-box{background:var(--s1);border:1px solid var(--bd);border-radius:6px;height:420px;overflow-y:auto;padding:16px}
+.cm{display:flex;gap:8px;margin-bottom:12px;animation:fi .2s ease}
+@keyframes fi{from{opacity:0;transform:translateY(3px)}to{opacity:1}}
+.cm-user{font-weight:600;font-size:.76rem;white-space:nowrap;min-width:110px}
+.cm-text{font-size:.76rem;color:#c4c6d4;line-height:1.5;word-break:break-word}
+.cm-time{font-size:.62rem;color:var(--sub);white-space:nowrap;margin-left:auto;flex-shrink:0}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
+.vcard{background:var(--s1);border:1px solid var(--bd);border-radius:5px;padding:12px;transition:.15s}
+.vcard:hover{border-color:var(--bd2)}
+.vcard-name{font-family:var(--display);font-size:.82rem;font-weight:700;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vcard-id{font-size:.62rem;color:var(--sub)}
+.stream-live{background:var(--s1);border:1px solid rgba(237,66,69,.3);border-radius:6px;padding:24px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.sl-title{font-family:var(--display);font-size:1.1rem;font-weight:700;margin-bottom:6px}
+.sl-meta{font-size:.75rem;color:var(--sub);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sl-tags{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.sl-num{font-family:var(--display);font-size:2.8rem;font-weight:700;color:var(--acc5);line-height:1}
+.sl-label{font-size:.7rem;color:var(--sub);margin-top:4px;text-align:right}
+.tbl{width:100%;border-collapse:collapse;font-size:.78rem}
+.tbl th{text-align:left;padding:8px 12px;font-size:.62rem;color:var(--sub);text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--bd)}
+.tbl td{padding:11px 12px;border-bottom:1px solid rgba(37,38,56,.6);vertical-align:middle}
+.tbl tr:hover td{background:var(--s2)}
+.tbl a{color:var(--acc3);text-decoration:none;font-size:.7rem}
+.tbl a:hover{text-decoration:underline}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:3px;font-size:.62rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.b-green{background:rgba(87,242,135,.1);color:var(--acc3);border:1px solid rgba(87,242,135,.25)}
+.b-blue{background:rgba(88,101,242,.12);color:#818cf8;border:1px solid rgba(88,101,242,.25)}
+.b-pink{background:rgba(235,69,158,.1);color:#f472b6;border:1px solid rgba(235,69,158,.25)}
+.b-red{background:rgba(237,66,69,.1);color:var(--acc5);border:1px solid rgba(237,66,69,.25)}
+.b-gold{background:rgba(254,231,92,.1);color:var(--acc4);border:1px solid rgba(254,231,92,.25)}
+.b-gray{background:rgba(142,145,150,.1);color:var(--sub);border:1px solid rgba(142,145,150,.2)}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.search{background:var(--s1);border:1px solid var(--bd);border-radius:4px;padding:7px 12px;color:var(--text);font-family:var(--mono);font-size:.78rem;outline:none;width:220px;transition:.15s}
+.search:focus{border-color:var(--acc)}
+.btn-export{padding:7px 14px;background:rgba(87,242,135,.08);border:1px solid rgba(87,242,135,.2);border-radius:4px;color:var(--acc3);font-family:var(--mono);font-size:.7rem;cursor:pointer;transition:.15s}
+.btn-export:hover{background:rgba(87,242,135,.15)}
+.empty{text-align:center;padding:40px;color:var(--sub);font-size:.78rem;border:1px dashed var(--bd);border-radius:6px}
+.restrict{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;background:rgba(254,231,92,.06);border:1px solid rgba(254,231,92,.2);border-radius:5px;font-size:.72rem;color:#fde68a;line-height:1.6;margin-bottom:16px}
+.restrict span{flex:1}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--sub)}
+/* GITHUB */
+.ghtab{padding:8px 16px;background:none;border:none;font-family:var(--display);font-size:.75rem;font-weight:600;color:#8b949e;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:.15s}
+.ghtab:hover{color:#f0f6fc}.ghtab.active{color:#58a6ff;border-bottom-color:#58a6ff}
+.gh-pane{display:none}.gh-pane.active{display:block}
+.gh-repo-card{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:16px;transition:border-color .15s;margin-bottom:10px}
+.gh-repo-card:hover{border-color:#58a6ff}
+.gh-repo-name{font-family:var(--display);font-size:.9rem;font-weight:700;color:#58a6ff;margin-bottom:6px}
+.gh-repo-name a{color:#58a6ff;text-decoration:none}.gh-repo-name a:hover{text-decoration:underline}
+.gh-repo-desc{font-size:.75rem;color:#8b949e;margin-bottom:10px;line-height:1.5}
+.gh-repo-meta{display:flex;gap:14px;font-size:.7rem;color:#8b949e;flex-wrap:wrap}
+.gh-lang-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px}
+.commit-item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #21262d;align-items:flex-start}
+.commit-sha{font-family:var(--mono);font-size:.7rem;color:#58a6ff;background:rgba(88,166,255,.1);padding:2px 7px;border-radius:3px;white-space:nowrap;text-decoration:none}
+.commit-sha:hover{background:rgba(88,166,255,.2)}
+.commit-msg{font-size:.78rem;color:#f0f6fc;line-height:1.4;flex:1}
+.commit-author{font-size:.68rem;color:#8b949e;margin-top:3px}
+.activity-event{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #21262d;font-size:.76rem}
+.ev-icon{width:28px;height:28px;border-radius:50%;background:#21262d;border:1px solid #30363d;display:flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0}
+.ev-body{flex:1;color:#c9d1d9;line-height:1.5}
+.ev-time{font-size:.65rem;color:#8b949e;white-space:nowrap}
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Stream<em>Scope</em></div>
+  <div class="hright">
+    <div class="live-pill" id="lp"><span class="live-dot"></span><span id="lp-txt">LIVE</span></div>
+    <div class="user-chip" id="uc">
+      <div class="av" id="hav">?</div>
+      <span id="hname"></span>
+      <button class="btn-ghost" onclick="logout()">Quitter</button>
+    </div>
+  </div>
+</header>
+
+<!-- SETUP -->
+<div id="setup">
+  <div class="setup-wrap">
+    <div class="setup-head">
+      <h1>Analytics <span>Twitch</span><br>en temps réel</h1>
+      <p>Mode public avec juste votre pseudo, ou mode complet avec vos clés API.<br>Le chat en direct, les abonnés et les followers détaillés nécessitent le mode complet.</p>
+    </div>
+    <div class="modes">
+
+      <!-- MODE 1 : PSEUDO -->
+      <div class="mode-card">
+        <div class="top-bar" style="background:linear-gradient(90deg,#57f287,#3ba55d)"></div>
+        <span class="badge b-green" style="margin-top:6px">GRATUIT · SANS CLÉ</span>
+        <h2>Pseudo Twitch uniquement</h2>
+        <p class="mode-desc">Données publiques de n'importe quelle chaîne Twitch, sans configuration.</p>
+        <div class="mode-features">
+          <div class="feat on"><span class="dot" style="background:#57f287"></span>Infos chaîne & statut live</div>
+          <div class="feat on"><span class="dot" style="background:#57f287"></span>Viewers en direct</div>
+          <div class="feat on"><span class="dot" style="background:#57f287"></span>Clips & VODs publics</div>
+          <div class="feat on"><span class="dot" style="background:#57f287"></span>Catégorie, titre, tags</div>
+          <div class="feat off"><span class="dot" style="background:var(--bd2)"></span>Followers détaillés ✗</div>
+          <div class="feat off"><span class="dot" style="background:var(--bd2)"></span>Abonnés payants ✗</div>
+          <div class="feat off"><span class="dot" style="background:var(--bd2)"></span>Chat IRC en direct ✗</div>
+        </div>
+        <div class="field">
+          <label>Pseudo Twitch</label>
+          <input type="text" id="s-login" placeholder="votre_pseudo" />
+        </div>
+        <button class="btn-connect" style="background:#57f287;color:#061a0e" id="btn-s" onclick="connectSimple()">Connexion rapide →</button>
+        <div class="err" id="err-s"></div>
+      </div>
+
+      <!-- MODE 2 : COMPLET -->
+      <div class="mode-card">
+        <div class="top-bar" style="background:linear-gradient(90deg,#5865f2,#eb459e)"></div>
+        <span class="badge b-blue" style="margin-top:6px">COMPLET · CLÉ API</span>
+        <h2>Client ID + OAuth Token</h2>
+        <p class="mode-desc">Accès total : abonnés, chatters, revenus, analytics, chat IRC en direct.</p>
+        <div class="mode-features">
+          <div class="feat on"><span class="dot" style="background:#5865f2"></span>Tout du mode public</div>
+          <div class="feat on"><span class="dot" style="background:#5865f2"></span>Liste complète des followers</div>
+          <div class="feat on"><span class="dot" style="background:#5865f2"></span>Abonnés Tier 1/2/3 + gifted</div>
+          <div class="feat on"><span class="dot" style="background:#5865f2"></span>Chatters en temps réel</div>
+          <div class="feat on"><span class="dot" style="background:#5865f2"></span>Chat IRC live + stats</div>
+          <div class="feat on"><span class="dot" style="background:#5865f2"></span>Export CSV complet</div>
+        </div>
+        <div class="field">
+          <label>Client ID</label>
+          <input type="text" id="f-cid" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+        </div>
+        <div class="field">
+          <label>OAuth Token</label>
+          <input type="password" id="f-tok" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+        </div>
+        <div class="field">
+          <label>Pseudo (optionnel — déduit du token sinon)</label>
+          <input type="text" id="f-log" placeholder="votre_pseudo" />
+        </div>
+        <button class="btn-connect" style="background:linear-gradient(135deg,#5865f2,#eb459e);color:#fff" id="btn-f" onclick="connectFull()">Connexion complète →</button>
+        <div class="err" id="err-f"></div>
+        <div class="notice">
+          <strong>Obtenir vos clés :</strong> <a href="https://dev.twitch.tv/console" target="_blank" style="color:#a5b4fc">dev.twitch.tv</a> → créez une app → copiez le <strong>Client ID</strong>. Pour le token : <a href="https://twitchtokengenerator.com" target="_blank" style="color:#a5b4fc">twitchtokengenerator.com</a> avec les scopes <code>channel:read:subscriptions</code> <code>moderator:read:chatters</code>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dash">
+  <div class="dash-top">
+    <div class="broadcaster">
+      <div class="av-lg" id="dav">?</div>
+      <div>
+        <div class="bname" id="dname">—</div>
+        <div class="bmeta" id="dmeta">—</div>
+      </div>
+    </div>
+    <div class="dash-actions">
+      <div id="mbadge"></div>
+      <button class="btn-refresh" onclick="refreshAll()">↻ Actualiser</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="sw('overview')">Vue d'ensemble</button>
+    <button class="tab" onclick="sw('stream')">Stream Live</button>
+    <button class="tab" onclick="sw('viewers')">Viewers</button>
+    <button class="tab" onclick="sw('chat')">Chat</button>
+    <button class="tab" onclick="sw('followers')">Followers</button>
+    <button class="tab" onclick="sw('subs')">Abonnés</button>
+    <button class="tab" onclick="sw('clips')">Clips</button>
+    <button class="tab" onclick="sw('vods')">VODs</button>
+    <button class="tab" onclick="sw('github')" id="gh-tab" style="color:#f0f6fc">⬡ GitHub</button>
+  </div>
+
+  <div class="tab-pane active" id="tp-overview">
+    <div class="sc-grid" id="ov-c"></div>
+    <div class="two">
+      <div class="box"><div class="box-title">Chatters / Viewers</div><div id="ov-chat"></div></div>
+      <div class="box"><div class="box-title">Followers récents</div><div id="ov-fol"></div></div>
+    </div>
+    <div class="box"><div class="box-title">Infos chaîne</div><div id="ov-info"></div></div>
+  </div>
+
+  <div class="tab-pane" id="tp-stream">
+    <div id="st-main"></div>
+    <div class="sc-grid" id="st-c"></div>
+  </div>
+
+  <div class="tab-pane" id="tp-viewers">
+    <div class="sc-grid" id="vi-c"></div>
+    <div id="vi-r"></div>
+    <div class="toolbar">
+      <input class="search" placeholder="Rechercher…" oninput="fV(this.value)">
+      <button class="btn-export" onclick="expV()">↓ CSV</button>
+    </div>
+    <div id="vi-l"></div>
+  </div>
+
+  <div class="tab-pane" id="tp-chat">
+    <div class="sc-grid" id="ch-c"></div>
+    <div id="ch-r"></div>
+    <div class="toolbar">
+      <input class="search" placeholder="Rechercher…" oninput="fC(this.value)">
+      <button class="btn-export" onclick="expC()">↓ CSV</button>
+    </div>
+    <div id="ch-log"></div>
+    <div class="two" style="margin-top:16px">
+      <div class="box"><div class="box-title">Top chatters</div><div id="ch-rank"></div></div>
+      <div class="box"><div class="box-title">Mots fréquents</div><div id="ch-words"></div></div>
+    </div>
+  </div>
+
+  <div class="tab-pane" id="tp-followers">
+    <div class="sc-grid" id="fo-c"></div>
+    <div id="fo-r"></div>
+    <div class="toolbar">
+      <input class="search" placeholder="Rechercher…" oninput="fF(this.value)">
+      <button class="btn-export" onclick="expF()">↓ CSV</button>
+    </div>
+    <div id="fo-t"></div>
+  </div>
+
+  <div class="tab-pane" id="tp-subs">
+    <div class="sc-grid" id="sb-c"></div>
+    <div id="sb-r"></div>
+    <div class="toolbar"><button class="btn-export" onclick="expS()">↓ CSV</button></div>
+    <div id="sb-t"></div>
+  </div>
+
+  <div class="tab-pane" id="tp-clips">
+    <div class="sc-grid" id="cl-c"></div>
+    <div class="toolbar"><button class="btn-export" onclick="expCl()">↓ CSV</button></div>
+    <div id="cl-t"></div>
+  </div>
+
+  <div class="tab-pane" id="tp-vods">
+    <div class="sc-grid" id="vd-c"></div>
+    <div class="toolbar"><button class="btn-export" onclick="expVd()">↓ CSV</button></div>
+    <div id="vd-t"></div>
+  </div>
+
+  <!-- GITHUB TAB -->
+  <div class="tab-pane" id="tp-github">
+    <!-- SETUP GITHUB -->
+    <div id="gh-setup-zone">
+      <div style="background:var(--s1);border:1px solid #30363d;border-radius:8px;padding:28px;max-width:520px;margin:0 auto;position:relative;overflow:hidden">
+        <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#f0f6fc,#58a6ff,#3fb950)"></div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="#f0f6fc"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+          <span style="font-family:var(--display);font-size:1.1rem;font-weight:700">Connecter GitHub</span>
+        </div>
+        <p style="font-size:.75rem;color:var(--sub);margin-bottom:22px;line-height:1.6">Entrez un Personal Access Token (PAT) pour accéder à vos repos, commits, issues, PRs, stars et contributeurs.</p>
+        <div class="field">
+          <label>GitHub Username</label>
+          <input type="text" id="gh-user" placeholder="votre_pseudo_github" />
+        </div>
+        <div class="field">
+          <label>Personal Access Token (optionnel — données publiques sans)</label>
+          <input type="password" id="gh-pat" placeholder="ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+        </div>
+        <button onclick="connectGH()" id="btn-gh" style="width:100%;padding:12px;background:#238636;border:1px solid #3fb950;border-radius:4px;color:#fff;font-family:var(--display);font-size:.88rem;font-weight:700;cursor:pointer;letter-spacing:.04em;text-transform:uppercase;transition:.2s" onmouseover="this.style.background='#2ea043'" onmouseout="this.style.background='#238636'">Analyser GitHub →</button>
+        <div class="err" id="err-gh"></div>
+        <div class="notice" style="margin-top:12px">
+          <strong>Token PAT :</strong> <a href="https://github.com/settings/tokens" target="_blank" style="color:#a5b4fc">github.com/settings/tokens</a> → Generate new token → scopes : <code>repo</code> <code>read:user</code> <code>read:org</code>. Sans token, seules les données publiques sont accessibles.
+        </div>
+      </div>
+    </div>
+
+    <!-- GITHUB DASHBOARD -->
+    <div id="gh-dash" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div id="gh-av" style="width:48px;height:48px;border-radius:50%;border:2px solid #58a6ff;overflow:hidden;background:#21262d;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:1.1rem;color:#f0f6fc"></div>
+          <div>
+            <div id="gh-dname" style="font-family:var(--display);font-size:1.1rem;font-weight:700;color:#f0f6fc"></div>
+            <div id="gh-dmeta" style="font-size:.7rem;color:var(--sub);margin-top:2px"></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button onclick="refreshGH()" style="padding:7px 16px;background:rgba(88,166,255,.1);border:1px solid rgba(88,166,255,.3);border-radius:4px;color:#58a6ff;font-family:var(--mono);font-size:.72rem;cursor:pointer">↻ Actualiser</button>
+          <button onclick="resetGH()" style="padding:7px 14px;background:transparent;border:1px solid var(--bd2);border-radius:4px;color:var(--sub);font-family:var(--mono);font-size:.72rem;cursor:pointer">Changer de compte</button>
+        </div>
+      </div>
+
+      <!-- GH SUBTABS -->
+      <div style="display:flex;gap:2px;margin-bottom:20px;border-bottom:1px solid #30363d;overflow-x:auto" id="gh-subtabs">
+        <button class="ghtab active" onclick="swGH('profile')">Profil</button>
+        <button class="ghtab" onclick="swGH('repos')">Repos</button>
+        <button class="ghtab" onclick="swGH('commits')">Commits</button>
+        <button class="ghtab" onclick="swGH('issues')">Issues</button>
+        <button class="ghtab" onclick="swGH('prs')">Pull Requests</button>
+        <button class="ghtab" onclick="swGH('stars')">Stars reçues</button>
+        <button class="ghtab" onclick="swGH('contrib')">Contributeurs</button>
+        <button class="ghtab" onclick="swGH('activity')">Activité</button>
+      </div>
+
+      <div id="gh-tp-profile" class="gh-pane active"></div>
+      <div id="gh-tp-repos" class="gh-pane"></div>
+      <div id="gh-tp-commits" class="gh-pane"></div>
+      <div id="gh-tp-issues" class="gh-pane"></div>
+      <div id="gh-tp-prs" class="gh-pane"></div>
+      <div id="gh-tp-stars" class="gh-pane"></div>
+      <div id="gh-tp-contrib" class="gh-pane"></div>
+      <div id="gh-tp-activity" class="gh-pane"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const G={mode:null,cid:'',tok:'',login:'',uid:'',user:null,stream:null,channel:null,viewers:[],tvw:0,followers:[],tfl:0,subs:[],tsub:0,spts:0,clips:[],vods:[],msgs:[],timer:null,ws:null,irc:false};
+const COL=['#5865f2','#eb459e','#57f287','#fee75c','#ed4245','#43b581','#faa61a'];
+const C=i=>COL[i%COL.length];
+const N=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':String(n||0);
+const ago=d=>{const s=(Date.now()-new Date(d))/1000;return s<60?`${~~s}s`:s<3600?`${~~(s/60)}m`:s<86400?`${~~(s/3600)}h`:`${~~(s/86400)}j`};
+const fmt=d=>new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+const durS=s=>{const h=~~(s/3600),m=~~(s%3600/60);return h?`${h}h${String(m).padStart(2,'0')}`:`${m}min`};
+const durL=st=>durS(~~((Date.now()-new Date(st))/1000));
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function sc(l,v,h,i){return`<div class="sc"><div class="sc-stripe" style="background:${C(i)}"></div><div class="sc-label">${l}</div><div class="sc-val" style="color:${C(i)}">${v}</div>${h?`<div class="sc-hint">${h}</div>`:''}</div>`}
+function bars(items,mx){return`<div class="bc">${items.map((it,i)=>`<div class="bc-row"><div class="bc-lbl" title="${it.l}">${it.l}</div><div class="bc-track"><div class="bc-fill" style="width:${mx>0?(it.v/mx*100).toFixed(1):0}%;background:${C(i)}"></div></div><div class="bc-num">${it.v}</div></div>`).join('')}</div>`}
+function rst(msg){return`<div class="restrict">🔒 <span>${msg}</span></div>`}
+function dl(n,csv){const b=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
+function $i(id){return document.getElementById(id)}
+function html(id,h){$i(id).innerHTML=h}
+
+/* ── API ─────────────────────────────── */
+async function api(path,p={}){
+  const u=new URL('https://api.twitch.tv/helix'+path);
+  for(const[k,v]of Object.entries(p)) Array.isArray(v)?v.forEach(x=>u.searchParams.append(k,x)):u.searchParams.set(k,v);
+  const r=await fetch(u,{headers:{'Client-ID':G.cid,'Authorization':`Bearer ${G.tok}`}});
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||`HTTP ${r.status}`)}
+  return r.json();
+}
+
+async function gql(query,variables){
+  const r=await fetch('https://gql.twitch.tv/gql',{
+    method:'POST',
+    headers:{'Client-ID':'kimne78kx3ncx6brgo4mv6wki5h1ko','Content-Type':'application/json'},
+    body:JSON.stringify({query,variables})
+  });
+  return r.json();
+}
+
+/* ── SIMPLE CONNECT ──────────────────── */
+async function connectSimple(){
+  const login=($i('s-login').value||'').trim();
+  if(!login){setErr('s','Entrez un pseudo Twitch');return}
+  setBusy('s',true);clearErr('s');
+  try{
+    const d=await gql(`query($l:String!){user(login:$l){id login displayName profileImageURL(width:70) followers{totalCount} stream{viewersCount title game{name} tags createdAt id}}}`,{l:login});
+    const u=d?.data?.user;
+    if(!u) throw new Error('Pseudo introuvable');
+    G.mode='simple';G.login=u.login;G.uid=u.id;
+    G.user={id:u.id,login:u.login,display_name:u.displayName,profile_image_url:u.profileImageURL};
+    G.tfl=u.followers?.totalCount||0;
+    if(u.stream){
+      G.stream={id:u.stream.id,title:u.stream.title,viewer_count:u.stream.viewersCount,
+        game_name:u.stream.game?.name||'—',started_at:u.stream.createdAt,tags:u.stream.tags||[],type:'live'};
+    }
+    finishConnect();
+  }catch(e){setErr('s',e.message);setBusy('s',false)}
+}
+
+/* ── FULL CONNECT ────────────────────── */
+async function connectFull(){
+  const cid=($i('f-cid').value||'').trim(),tok=($i('f-tok').value||'').trim(),login=($i('f-log').value||'').trim();
+  if(!cid||!tok){setErr('f','Client ID et Token requis');return}
+  setBusy('f',true);clearErr('f');
+  G.cid=cid;G.tok=tok.replace('oauth:','');G.mode='full';
+  try{
+    const d=await api('/users',login?{login}:{});
+    if(!d.data?.length) throw new Error('Utilisateur introuvable');
+    const u=d.data[0];
+    G.user=u;G.uid=u.id;G.login=u.login;
+    finishConnect();
+  }catch(e){setErr('f',e.message);setBusy('f',false)}
+}
+
+function setBusy(id,b){const btn=$i('btn-'+id);btn.disabled=b;btn.textContent=b?'Connexion…':(id==='s'?'Connexion rapide →':'Connexion complète →')}
+function setErr(id,m){const e=$i('err-'+id);e.textContent=m;e.style.display='block'}
+function clearErr(id){$i('err-'+id).style.display='none'}
+
+async function finishConnect(){
+  $i('setup').style.display='none';
+  $i('dash').style.display='block';
+  const u=G.user;
+  const setAv=(el)=>{if(u.profile_image_url){el.innerHTML=`<img src="${u.profile_image_url}" alt="">`}else{el.textContent=(u.display_name||u.login||'?')[0].toUpperCase()}};
+  setAv($i('dav'));setAv($i('hav'));
+  html('dname',u.display_name||u.login);
+  html('hname',u.display_name||u.login);
+  $i('uc').style.display='flex';
+  html('mbadge',G.mode==='full'?'<span class="badge b-blue">MODE COMPLET</span>':'<span class="badge b-green">MODE PUBLIC</span>');
+  await refreshAll();
+  if(G.timer) clearInterval(G.timer);
+  G.timer=setInterval(refreshAll,60000);
+  if(G.mode==='full'&&!G.irc){G.irc=true;connectIRC()}
+}
+
+function logout(){
+  if(G.timer) clearInterval(G.timer);
+  if(G.ws) G.ws.close();
+  Object.assign(G,{mode:null,cid:'',tok:'',login:'',uid:'',user:null,stream:null,channel:null,viewers:[],tvw:0,followers:[],tfl:0,subs:[],tsub:0,spts:0,clips:[],vods:[],msgs:[],timer:null,ws:null,irc:false});
+  $i('setup').style.display='flex';$i('dash').style.display='none';
+  $i('lp').style.display='none';$i('uc').style.display='none';
+  setBusy('s',false);setBusy('f',false);
+}
+
+/* ── REFRESH ─────────────────────────── */
+async function refreshAll(){
+  const tasks=[loadClips(),loadVods()];
+  if(G.mode==='full') tasks.push(loadStream(),loadFollowers(),loadSubs(),loadViewers(),loadChannel());
+  else tasks.push(loadGQL());
+  await Promise.allSettled(tasks);
+  updatePill();renderAll();
+}
+
+async function loadGQL(){
+  try{
+    const d=await gql(`query($l:String!){user(login:$l){followers{totalCount} stream{viewersCount title game{name} tags createdAt id}}}`,{l:G.login});
+    const u=d?.data?.user;if(!u)return;
+    G.tfl=u.followers?.totalCount||G.tfl;
+    if(u.stream){
+      G.stream=G.stream||{};
+      Object.assign(G.stream,{viewer_count:u.stream.viewersCount,title:u.stream.title,game_name:u.stream.game?.name||'—',tags:u.stream.tags||[],type:'live'});
+      G.stream.started_at=G.stream.started_at||u.stream.createdAt;
+    }else G.stream=null;
+  }catch(e){}
+}
+async function loadStream(){try{const d=await api('/streams',{user_id:G.uid});G.stream=d.data?.[0]||null}catch(e){}}
+async function loadChannel(){try{const d=await api('/channels',{broadcaster_id:G.uid});G.channel=d.data?.[0]||null}catch(e){}}
+async function loadFollowers(){try{const d=await api('/channels/followers',{broadcaster_id:G.uid,first:100});G.followers=d.data||[];G.tfl=d.total||G.followers.length}catch(e){G.followers=[]}}
+async function loadSubs(){try{const d=await api('/subscriptions',{broadcaster_id:G.uid,first:100});G.subs=d.data||[];G.tsub=d.total||G.subs.length;G.spts=d.points||0}catch(e){G.subs=[]}}
+async function loadViewers(){
+  if(!G.stream){G.viewers=[];return}
+  try{const d=await api('/chat/chatters',{broadcaster_id:G.uid,moderator_id:G.uid,first:1000});G.viewers=d.data||[];G.tvw=d.total||G.viewers.length}
+  catch(e){G.viewers=[];G.tvw=G.stream?.viewer_count||0}
+}
+async function loadClips(){
+  try{
+    if(G.mode==='full'){const d=await api('/clips',{broadcaster_id:G.uid,first:100});G.clips=d.data||[]}
+    else{
+      const d=await gql(`query($l:String!){user(login:$l){clips(first:20,criteria:{sort:VIEWS_DESC}){edges{node{id title viewCount durationSeconds url createdAt curator{displayName}}}}}}`,{l:G.login});
+      G.clips=(d?.data?.user?.clips?.edges||[]).map(e=>({id:e.node.id,title:e.node.title,view_count:e.node.viewCount,duration:e.node.durationSeconds,url:e.node.url,created_at:e.node.createdAt,creator_name:e.node.curator?.displayName||'—'}));
+    }
+  }catch(e){}
+}
+async function loadVods(){
+  try{
+    if(G.mode==='full'){const d=await api('/videos',{user_id:G.uid,type:'archive',first:20});G.vods=d.data||[]}
+    else{
+      const d=await gql(`query($l:String!){user(login:$l){videos(first:20,type:ARCHIVE,sort:TIME){edges{node{id title viewCount lengthSeconds publishedAt url}}}}}`,{l:G.login});
+      G.vods=(d?.data?.user?.videos?.edges||[]).map(e=>({id:e.node.id,title:e.node.title,view_count:e.node.viewCount,duration:durS(e.node.lengthSeconds),created_at:e.node.publishedAt,url:e.node.url,type:'archive'}));
+    }
+  }catch(e){}
+}
+
+function updatePill(){
+  const lp=$i('lp');
+  if(G.stream){lp.style.display='flex';html('lp-txt',`LIVE · ${N(G.stream.viewer_count)}`);html('dmeta',`${N(G.tfl)} followers · ${G.user?.broadcaster_type||'Standard'} · ID ${G.uid}`)}
+  else{lp.style.display='none';html('dmeta',`${N(G.tfl)} followers · Hors ligne`)}
+}
+
+/* ── RENDER ──────────────────────────── */
+function renderAll(){rOV();rST();rVI();rCH();rFO();rSB();rCL();rVD()}
+
+function rOV(){
+  html('ov-c',[sc('Followers',N(G.tfl||0),'abonnés',0),sc('Viewers live',G.stream?N(G.stream.viewer_count):'—',G.stream?'en direct':'hors ligne',1),sc('Abonnés',N(G.tsub||0),G.mode==='full'?`${G.spts||0} pts`:'mode complet',2),sc('Clips',N(G.clips.length),'publics',3),sc('VODs',N(G.vods.length),'archives',4),sc('Chatters',N(G.viewers.length||G.tvw||0),'dans le chat',5)].join(''));
+  const oc=$i('ov-chat');
+  if(G.viewers.length) oc.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:6px">${G.viewers.slice(0,30).map(v=>`<span class="badge b-blue">${v.user_name}</span>`).join('')}${G.viewers.length>30?`<span class="badge b-gray">+${G.viewers.length-30}</span>`:''}</div>`;
+  else if(G.stream) oc.innerHTML=`<div style="padding:12px;color:var(--sub);font-size:.75rem">${G.mode==='full'?`${N(G.stream.viewer_count)} viewers en direct (scope moderator:read:chatters requis pour la liste)`:`${N(G.stream.viewer_count)} viewers en direct`}</div>`;
+  else oc.innerHTML=`<div style="padding:12px;color:var(--sub);font-size:.75rem">Aucun stream en direct</div>`;
+  const of=$i('ov-fol');
+  if(G.followers.length) of.innerHTML=G.followers.slice(0,5).map(f=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--bd);font-size:.76rem"><span style="font-weight:600">${f.user_name}</span><span class="badge b-green">${ago(f.followed_at)}</span></div>`).join('');
+  else of.innerHTML=`<div style="font-size:.72rem;color:var(--sub);padding:8px 0">${G.mode==='full'?'Scope channel:read:subscriptions requis':'Disponible en mode complet'}</div>`;
+  const ch=G.channel,st=G.stream;
+  html('ov-info',`<table class="tbl">${[['Titre',ch?.title||st?.title||'—'],['Catégorie',ch?.game_name||st?.game_name||'—'],['Langue',(ch?.broadcaster_language||'—').toUpperCase()],['Tags',(ch?.tags||st?.tags||[]).map(t=>`<span class="badge b-blue">${t}</span>`).join(' ')||'—'],['Login',G.login],['ID',G.uid]].map(([k,v])=>`<tr><td style="color:var(--sub);width:150px">${k}</td><td>${v}</td></tr>`).join('')}</table>`);
+}
+
+function rST(){
+  if(G.stream){
+    const s=G.stream;
+    html('st-main',`<div class="stream-live"><div style="flex:1"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><div class="live-pill" style="display:flex"><span class="live-dot"></span>EN DIRECT</div><span style="font-size:.72rem;color:var(--sub)">depuis ${durL(s.started_at)}</span></div><div class="sl-title">${esc(s.title||'—')}</div><div class="sl-meta"><span>🎮 ${s.game_name||'—'}</span><span>🌍 ${(s.language||'—').toUpperCase()}</span></div><div class="sl-tags">${(s.tags||[]).map(t=>`<span class="badge b-blue">${t}</span>`).join('')}</div></div><div style="text-align:right"><div class="sl-num">${N(s.viewer_count)}</div><div class="sl-label">viewers actuels</div></div></div>`);
+    html('st-c',[sc('Viewers',N(s.viewer_count),'temps réel',0),sc('Durée',durL(s.started_at),'actif',1),sc('Catégorie',s.game_name||'—','',2),sc('ID',(s.id||'').substring(0,12)+'…','',3)].join(''));
+  }else{
+    html('st-main','<div class="empty"><div style="font-size:2rem;margin-bottom:8px">📴</div>La chaîne n\'est pas en direct<br><span style="font-size:.7rem">Consultez l\'onglet VODs pour l\'historique</span></div>');
+    html('st-c','');
+  }
+}
+
+let _vf='',_cf='',_ff='';
+function fV(v){_vf=v.toLowerCase();rVI()}
+function fC(v){_cf=v.toLowerCase();rCH()}
+function fF(v){_ff=v.toLowerCase();rFO()}
+
+function rVI(){
+  html('vi-c',[sc('Total viewers',N(G.tvw||G.stream?.viewer_count||0),G.stream?'en direct':'—',0),sc('Chatters listés',N(G.viewers.length),'via API',1),sc('Stream',G.stream?'🔴 LIVE':'⚫ OFFLINE','',2)].join(''));
+  html('vi-r',G.mode==='simple'?rst('La liste des chatters nécessite le mode complet avec le scope <strong>moderator:read:chatters</strong>.'):'');
+  if(!G.viewers.length){html('vi-l',`<div class="empty">${G.stream?'Permissions insuffisantes':'Aucun stream en direct'}</div>`);return}
+  const fl=G.viewers.filter(v=>!_vf||v.user_name.toLowerCase().includes(_vf));
+  html('vi-l',`<div class="vgrid">${fl.slice(0,120).map(v=>`<div class="vcard"><div class="vcard-name">${v.user_name}</div><div class="vcard-id">ID ${v.user_id}</div></div>`).join('')}</div>${fl.length>120?`<div style="text-align:center;padding:10px;color:var(--sub);font-size:.72rem">+${fl.length-120} de plus</div>`:''}`);
+}
+
+function rCH(){
+  const msgs=G.msgs,uniq=[...new Set(msgs.map(m=>m.u))].length;
+  html('ch-c',[sc('Messages',N(msgs.length),'depuis connexion',0),sc('Chatters uniques',N(uniq),'',1),sc('Moy./user',uniq>0?(msgs.length/uniq).toFixed(1):'0','',2)].join(''));
+  html('ch-r',G.mode==='simple'?rst('Le chat IRC en direct nécessite le mode complet avec un OAuth Token.'):'');
+  const cl=$i('ch-log');
+  if(!msgs.length){cl.innerHTML=`<div class="empty" style="height:160px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px"><div style="font-size:1.4rem">💬</div><div>${G.mode==='full'?'Les messages apparaîtront ici dès que des viewers chattent':'Disponible en mode complet'}</div></div>`;
+  }else{
+    const fl=msgs.filter(m=>!_cf||m.u.toLowerCase().includes(_cf)||m.t.toLowerCase().includes(_cf));
+    cl.innerHTML=`<div class="chat-box">${fl.slice(-100).map(m=>`<div class="cm"><div class="cm-user" style="color:${m.col||C(0)}">${esc(m.u)}</div><div class="cm-text">${esc(m.t)}</div><div class="cm-time">${m.ts}</div></div>`).join('')}</div>`;
+    setTimeout(()=>{const b=cl.querySelector('.chat-box');if(b)b.scrollTop=b.scrollHeight},50);
+  }
+  const cnt={};msgs.forEach(m=>{cnt[m.u]=(cnt[m.u]||0)+1});
+  const rk=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  html('ch-rank',rk.length?bars(rk.map(([l,v])=>({l,v})),rk[0][1]):'<div class="empty" style="padding:16px">Aucune donnée</div>');
+  const stop=new Set(['le','la','les','de','du','des','un','une','je','tu','il','on','nous','vous','et','ou','en','au','que','qui','se','si','ce','pas','plus','très','bien','tout','avec','mon','ton','son','ma','ta','sa','mes','tes','ses']);
+  const wc={};msgs.forEach(m=>m.t.toLowerCase().replace(/[^a-zàâäéèêëîïôùûü\s]/g,'').split(/\s+/).forEach(w=>{if(w.length>2&&!stop.has(w))wc[w]=(wc[w]||0)+1}));
+  const tw=Object.entries(wc).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  html('ch-words',tw.length?bars(tw.map(([l,v])=>({l,v})),tw[0]?.[1]||1):'<div class="empty" style="padding:16px">Pas assez de messages</div>');
+}
+
+function rFO(){
+  const r30=G.followers.filter(f=>(Date.now()-new Date(f.followed_at))<30*86400000).length;
+  html('fo-c',[sc('Total',N(G.tfl||0),'followers',0),sc('Récents 30j',N(r30),'nouveaux',1),sc('Chargés',N(G.followers.length),'depuis l\'API',2)].join(''));
+  html('fo-r',G.mode==='simple'?rst('La liste détaillée des followers nécessite le mode complet avec le scope <strong>channel:read:subscriptions</strong>.'):'');
+  if(!G.followers.length){html('fo-t',`<div class="empty">${G.mode==='full'?'Scope channel:read:subscriptions requis':'Disponible en mode complet'}</div>`);return}
+  const fl=G.followers.filter(f=>!_ff||f.user_name?.toLowerCase().includes(_ff));
+  html('fo-t',`<table class="tbl"><thead><tr><th>#</th><th>Pseudo</th><th>ID</th><th>Depuis</th><th>Il y a</th></tr></thead><tbody>${fl.slice(0,100).map((f,i)=>`<tr><td style="color:var(--sub)">${i+1}</td><td style="font-weight:600">${f.user_name||'—'}</td><td style="color:var(--sub);font-size:.7rem">${f.user_id}</td><td>${fmt(f.followed_at)}</td><td><span class="badge b-green">${ago(f.followed_at)}</span></td></tr>`).join('')}</tbody></table>${fl.length>100?`<div style="text-align:center;padding:10px;color:var(--sub);font-size:.7rem">${fl.length-100} de plus</div>`:''}`);
+}
+
+function rSB(){
+  const t1=G.subs.filter(s=>s.tier==='1000').length,t2=G.subs.filter(s=>s.tier==='2000').length,t3=G.subs.filter(s=>s.tier==='3000').length,gf=G.subs.filter(s=>s.is_gift).length;
+  html('sb-c',[sc('Total',N(G.tsub||0),'payants',0),sc('Sub points',N(G.spts||0),'',1),sc('Tier 1',N(t1),'4.99€/m',2),sc('Tier 2',N(t2),'9.99€/m',3),sc('Tier 3',N(t3),'24.99€/m',4),sc('Gifted',N(gf),'cadeaux',5)].join(''));
+  html('sb-r',G.mode==='simple'?rst('Les abonnés payants nécessitent le mode complet avec le scope <strong>channel:read:subscriptions</strong>.'):'');
+  if(!G.subs.length){html('sb-t',`<div class="empty">${G.mode==='full'?'Aucun abonné ou scope requis':'Disponible en mode complet'}</div>`);return}
+  html('sb-t',`<table class="tbl"><thead><tr><th>#</th><th>Abonné</th><th>Offert par</th><th>Tier</th><th>Gift</th></tr></thead><tbody>${G.subs.slice(0,100).map((s,i)=>`<tr><td style="color:var(--sub)">${i+1}</td><td style="font-weight:600">${s.user_name}</td><td style="color:var(--sub)">${s.gifter_name||'—'}</td><td><span class="badge ${s.tier==='3000'?'b-red':s.tier==='2000'?'b-pink':'b-blue'}">T${s.tier[0]}</span></td><td>${s.is_gift?'<span class="badge b-gold">🎁</span>':'—'}</td></tr>`).join('')}</tbody></table>`);
+}
+
+function rCL(){
+  const tv=G.clips.reduce((a,c)=>a+(c.view_count||0),0);
+  html('cl-c',[sc('Clips',N(G.clips.length),'total',0),sc('Vues totales',N(tv),'sur tous les clips',1),sc('+ vu',G.clips[0]?N(G.clips[0].view_count):'—',G.clips[0]?.title?.substring(0,14)+'…'||'',2)].join(''));
+  if(!G.clips.length){html('cl-t','<div class="empty">Aucun clip</div>');return}
+  html('cl-t',`<table class="tbl"><thead><tr><th>Titre</th><th>Créateur</th><th>Vues</th><th>Durée</th><th>Date</th><th></th></tr></thead><tbody>${G.clips.slice(0,50).map(c=>`<tr><td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c.title)}">${esc(c.title)}</td><td style="color:var(--acc3)">${c.creator_name}</td><td style="font-weight:600">${N(c.view_count)}</td><td style="color:var(--sub)">${typeof c.duration==='number'?c.duration.toFixed(1)+'s':c.duration}</td><td style="color:var(--sub);font-size:.7rem">${fmt(c.created_at)}</td><td><a href="${c.url}" target="_blank">→</a></td></tr>`).join('')}</tbody></table>`);
+}
+
+function rVD(){
+  const tv=G.vods.reduce((a,v)=>a+(v.view_count||0),0);
+  html('vd-c',[sc('VODs',N(G.vods.length),'archives',0),sc('Vues totales',N(tv),'sur les VODs',1)].join(''));
+  if(!G.vods.length){html('vd-t','<div class="empty">Aucune VOD disponible</div>');return}
+  html('vd-t',`<table class="tbl"><thead><tr><th>Titre</th><th>Vues</th><th>Durée</th><th>Date</th><th></th></tr></thead><tbody>${G.vods.map(v=>`<tr><td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(v.title)}">${esc(v.title)}</td><td style="font-weight:600">${N(v.view_count||0)}</td><td style="color:var(--sub)">${v.duration}</td><td style="color:var(--sub);font-size:.7rem">${fmt(v.created_at)}</td><td><a href="${v.url}" target="_blank">→</a></td></tr>`).join('')}</tbody></table>`);
+}
+
+/* ── TABS ────────────────────────────── */
+const TABS=['overview','stream','viewers','chat','followers','subs','clips','vods','github'];
+function sw(n){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',TABS[i]===n));
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  $i('tp-'+n)?.classList.add('active');
+}
+
+/* ── IRC ─────────────────────────────── */
+function connectIRC(){
+  if(!G.login||!G.tok) return;
+  try{
+    const ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+    G.ws=ws;
+    ws.onopen=()=>{
+      ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+      ws.send(`PASS oauth:${G.tok}`);
+      ws.send(`NICK ${G.login}`);
+      ws.send(`JOIN #${G.login}`);
+    };
+    ws.onmessage=e=>{
+      if(e.data.includes('PING')){ws.send('PONG :tmi.twitch.tv');return}
+      if(!e.data.includes('PRIVMSG')) return;
+      const col=(e.data.match(/color=(#[0-9A-Fa-f]{6})/)||[])[1]||null;
+      const u=(e.data.match(/display-name=([^;]+)/)||[])[1]?.trim();
+      const t=(e.data.match(/PRIVMSG #\S+ :(.+)/)||[])[1]?.trim();
+      if(!u||!t) return;
+      G.msgs.push({u,t,col,ts:new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})});
+      if(G.msgs.length>600) G.msgs.shift();
+      if($i('tp-chat').classList.contains('active')) rCH();
+    };
+    ws.onerror=()=>{};
+    ws.onclose=()=>{if(G.mode==='full') setTimeout(connectIRC,5000)};
+  }catch(e){}
+}
+
+/* ── EXPORTS ─────────────────────────── */
+function expV(){dl('viewers.csv','Nom,ID\n'+G.viewers.map(v=>`${v.user_name},${v.user_id}`).join('\n'))}
+function expC(){dl('chat.csv','User,Message,Heure\n'+G.msgs.map(m=>`"${m.u}","${m.t.replace(/"/g,'""')}","${m.ts}"`).join('\n'))}
+function expF(){dl('followers.csv','Pseudo,ID,Date\n'+G.followers.map(f=>`${f.user_name||''},${f.user_id},${f.followed_at}`).join('\n'))}
+function expS(){dl('subs.csv','Pseudo,ID,Tier,Gift,Gifter\n'+G.subs.map(s=>`${s.user_name},${s.user_id},${s.tier},${s.is_gift},${s.gifter_name||''}`).join('\n'))}
+function expCl(){dl('clips.csv','Titre,Créateur,Vues,Durée,Date,URL\n'+G.clips.map(c=>`"${c.title}","${c.creator_name}",${c.view_count},${c.duration},"${c.created_at}","${c.url}"`).join('\n'))}
+function expVd(){dl('vods.csv','Titre,Vues,Durée,Date,URL\n'+G.vods.map(v=>`"${v.title}",${v.view_count||0},"${v.duration}","${v.created_at}","${v.url}"`).join('\n'))}
+
+/* ════════════════════════════════════════════
+   GITHUB
+════════════════════════════════════════════ */
+const GH={user:null,pat:'',login:'',repos:[],commits:[],issues:[],prs:[],events:[],orgs:[]};
+const LANG_COLORS={'JavaScript':'#f1e05a','TypeScript':'#3178c6','Python':'#3572A5','Rust':'#dea584','Go':'#00ADD8','C++':'#f34b7d','C':'#555555','Java':'#b07219','PHP':'#4F5D95','Ruby':'#701516','Swift':'#F05138','Kotlin':'#A97BFF','CSS':'#563d7c','HTML':'#e34c26','Shell':'#89e051','Vue':'#41b883','React':'#61dafb','Dart':'#00B4AB','Scala':'#c22d40','Haskell':'#5e5086'};
+
+async function ghApi(path){
+  const h={'Accept':'application/vnd.github.v3+json','X-GitHub-Api-Version':'2022-11-28'};
+  if(GH.pat) h['Authorization']=`Bearer ${GH.pat}`;
+  const r=await fetch('https://api.github.com'+path,{headers:h});
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||`HTTP ${r.status}`)}
+  return r.json();
+}
+
+async function ghApiAll(path,perPage=100){
+  let all=[],page=1;
+  while(true){
+    const sep=path.includes('?')?'&':'?';
+    const d=await ghApi(`${path}${sep}per_page=${perPage}&page=${page}`);
+    if(!Array.isArray(d)||d.length===0) break;
+    all=all.concat(d);
+    if(d.length<perPage) break;
+    if(all.length>=500) break;
+    page++;
+  }
+  return all;
+}
+
+async function connectGH(){
+  const login=($i('gh-user').value||'').trim();
+  const pat=($i('gh-pat').value||'').trim();
+  if(!login){$i('err-gh').textContent='Entrez un pseudo GitHub';$i('err-gh').style.display='block';return}
+  const btn=$i('btn-gh');btn.disabled=true;btn.textContent='Chargement…';
+  $i('err-gh').style.display='none';
+  GH.pat=pat;GH.login=login;
+  try{
+    await loadGH();
+    $i('gh-setup-zone').style.display='none';
+    $i('gh-dash').style.display='block';
+    renderGH();
+  }catch(e){
+    $i('err-gh').textContent='Erreur : '+e.message;
+    $i('err-gh').style.display='block';
+  }
+  btn.disabled=false;btn.textContent='Analyser GitHub →';
+}
+
+async function loadGH(){
+  GH.user=await ghApi(`/users/${GH.login}`);
+  const [repos,events,orgs]=await Promise.all([
+    ghApiAll(`/users/${GH.login}/repos`),
+    ghApi(`/users/${GH.login}/events?per_page=100`).catch(()=>[]),
+    ghApi(`/users/${GH.login}/orgs`).catch(()=>[])
+  ]);
+  GH.repos=repos.sort((a,b)=>b.stargazers_count-a.stargazers_count);
+  GH.events=Array.isArray(events)?events:[];
+  GH.orgs=Array.isArray(orgs)?orgs:[];
+  // Extract commits, issues, PRs from events
+  GH.commits=GH.events.filter(e=>e.type==='PushEvent').flatMap(e=>(e.payload.commits||[]).map(c=>({...c,repo:e.repo.name,date:e.created_at})));
+  GH.issues=GH.events.filter(e=>e.type==='IssuesEvent').map(e=>({...e.payload.issue,action:e.payload.action,repo:e.repo.name,date:e.created_at}));
+  GH.prs=GH.events.filter(e=>e.type==='PullRequestEvent').map(e=>({...e.payload.pull_request,action:e.payload.action,repo:e.repo.name,date:e.created_at}));
+}
+
+async function refreshGH(){
+  if(!GH.login) return;
+  try{await loadGH();renderGH()}catch(e){}
+}
+
+function resetGH(){
+  Object.assign(GH,{user:null,pat:'',login:'',repos:[],commits:[],issues:[],prs:[],events:[],orgs:[]});
+  $i('gh-setup-zone').style.display='block';
+  $i('gh-dash').style.display='none';
+  $i('gh-user').value='';$i('gh-pat').value='';
+}
+
+function renderGH(){
+  const u=GH.user;
+  // Avatar
+  const av=$i('gh-av');
+  if(u.avatar_url) av.innerHTML=`<img src="${u.avatar_url}" style="width:100%;height:100%;object-fit:cover" alt="">`;
+  else av.textContent=(u.login||'?')[0].toUpperCase();
+  html('gh-dname',u.name||u.login);
+  html('gh-dmeta',`@${u.login} · ${u.public_repos} repos · ${u.followers} followers`);
+  // Render active pane
+  const active=document.querySelector('.ghtab.active');
+  if(active) swGH(active.onclick.toString().match(/swGH\('(\w+)'\)/)?.[1]||'profile');
+  else swGH('profile');
+}
+
+function swGH(n){
+  document.querySelectorAll('.ghtab').forEach(t=>t.classList.toggle('active',t.textContent.toLowerCase().includes(n)||t.getAttribute('onclick')?.includes(`'${n}'`)));
+  document.querySelectorAll('.gh-pane').forEach(p=>p.classList.remove('active'));
+  $i('gh-tp-'+n)?.classList.add('active');
+  const renders={profile:rGHProfile,repos:rGHRepos,commits:rGHCommits,issues:rGHIssues,prs:rGHPRs,stars:rGHStars,contrib:rGHContrib,activity:rGHActivity};
+  renders[n]?.();
+}
+
+function ghSc(l,v,h,col){return`<div class="sc"><div class="sc-stripe" style="background:${col||'#58a6ff'}"></div><div class="sc-label">${l}</div><div class="sc-val" style="color:${col||'#58a6ff'};font-family:var(--display);font-size:1.9rem;font-weight:700;line-height:1;margin-bottom:4px">${v}</div>${h?`<div class="sc-hint">${h}</div>`:''}</div>`}
+
+function rGHProfile(){
+  const u=GH.user;
+  const totalStars=GH.repos.reduce((a,r)=>a+r.stargazers_count,0);
+  const totalForks=GH.repos.reduce((a,r)=>a+r.forks_count,0);
+  const langs={};GH.repos.forEach(r=>{if(r.language)langs[r.language]=(langs[r.language]||0)+1});
+  const topLang=Object.entries(langs).sort((a,b)=>b[1]-a[1])[0];
+  html('gh-tp-profile',`
+    <div class="sc-grid">${[
+      ghSc('Repos publics',N(u.public_repos),'dépôts','#58a6ff'),
+      ghSc('Followers',N(u.followers),'abonnés GitHub','#3fb950'),
+      ghSc('Following',N(u.following),'abonnements','#f0883e'),
+      ghSc('Stars reçues',N(totalStars),'sur tous les repos','#e3b341'),
+      ghSc('Forks reçus',N(totalForks),'forks totaux','#bc8cff'),
+      ghSc('Gists',N(u.public_gists),'gists publics','#58a6ff'),
+    ].join('')}</div>
+    <div class="two">
+      <div class="box" style="background:#0d1117;border-color:#30363d">
+        <div class="box-title" style="color:#8b949e">Informations profil</div>
+        <table class="tbl">${[
+          ['Login','@'+u.login],['Nom',u.name||'—'],['Bio',u.bio||'—'],
+          ['Localisation',u.location||'—'],['Site',u.blog?`<a href="${u.blog}" target="_blank" style="color:#58a6ff">${u.blog}</a>`:'—'],
+          ['Entreprise',u.company||'—'],['Twitter',u.twitter_username?`@${u.twitter_username}`:'—'],
+          ['Membre depuis',fmt(u.created_at)],['Dernier update',fmt(u.updated_at)],
+          ['Organisations',N(GH.orgs.length)],
+        ].map(([k,v])=>`<tr><td style="color:#8b949e;width:140px">${k}</td><td style="color:#f0f6fc">${v}</td></tr>`).join('')}</table>
+      </div>
+      <div class="box" style="background:#0d1117;border-color:#30363d">
+        <div class="box-title" style="color:#8b949e">Top langages</div>
+        <div class="bc">${Object.entries(langs).sort((a,b)=>b[1]-a[1]).slice(0,10).map((([l,v],i)=>`<div class="bc-row"><div class="bc-lbl">${l.includes('#')?' ':''}<span class="gh-lang-dot" style="background:${LANG_COLORS[l]||'#8b949e'}"></span>${l}</div><div class="bc-track"><div class="bc-fill" style="width:${(v/GH.repos.length*100).toFixed(1)}%;background:${LANG_COLORS[l]||'#58a6ff'}"></div></div><div class="bc-num">${v}</div></div>`)).join('')}</div>
+        ${GH.orgs.length?`<div class="box-title" style="color:#8b949e;margin-top:18px">Organisations</div><div style="display:flex;flex-wrap:wrap;gap:8px">${GH.orgs.map(o=>`<div style="display:flex;align-items:center;gap:6px;background:#161b22;border:1px solid #30363d;border-radius:4px;padding:5px 10px;font-size:.72rem;color:#f0f6fc"><img src="${o.avatar_url}" style="width:18px;height:18px;border-radius:50%"> ${o.login}</div>`).join('')}</div>`:''}
+      </div>
+    </div>`);
+}
+
+function rGHRepos(){
+  const search=$i('gh-repo-search')?.value.toLowerCase()||'';
+  const filtered=GH.repos.filter(r=>!search||r.name.toLowerCase().includes(search)||r.description?.toLowerCase().includes(search));
+  html('gh-tp-repos',`
+    <div class="sc-grid">${[
+      ghSc('Total repos',N(GH.repos.length),'publics','#58a6ff'),
+      ghSc('Total stars',N(GH.repos.reduce((a,r)=>a+r.stargazers_count,0)),'reçues','#e3b341'),
+      ghSc('Total forks',N(GH.repos.reduce((a,r)=>a+r.forks_count,0)),'reçus','#bc8cff'),
+      ghSc('Total issues',N(GH.repos.reduce((a,r)=>a+r.open_issues_count,0)),'ouvertes','#f85149'),
+      ghSc('Taille totale',N(GH.repos.reduce((a,r)=>a+r.size,0))+'KB','code','#3fb950'),
+    ].join('')}</div>
+    <div class="toolbar">
+      <input class="search" id="gh-repo-search" placeholder="Rechercher un repo…" oninput="rGHRepos()" style="border-color:#30363d">
+      <button class="btn-export" onclick="dlGHRepos()">↓ CSV</button>
+    </div>
+    ${filtered.slice(0,50).map(r=>`<div class="gh-repo-card">
+      <div class="gh-repo-name"><a href="${r.html_url}" target="_blank">⬡ ${r.full_name}</a>
+        ${r.fork?'<span class="badge b-gray" style="margin-left:6px">Fork</span>':''}
+        ${r.archived?'<span class="badge b-gray" style="margin-left:6px">Archivé</span>':''}
+        ${r.private?'<span class="badge b-red" style="margin-left:6px">Privé</span>':''}
+      </div>
+      <div class="gh-repo-desc">${r.description||'Aucune description'}</div>
+      <div class="gh-repo-meta">
+        ${r.language?`<span><span class="gh-lang-dot" style="background:${LANG_COLORS[r.language]||'#8b949e'}"></span>${r.language}</span>`:''}
+        <span>⭐ ${N(r.stargazers_count)}</span>
+        <span>🍴 ${N(r.forks_count)}</span>
+        <span>👁 ${N(r.watchers_count)}</span>
+        ${r.open_issues_count?`<span>⚠ ${r.open_issues_count} issues</span>`:''}
+        <span>Mis à jour ${ago(r.updated_at)}</span>
+        ${r.topics?.length?r.topics.slice(0,3).map(t=>`<span class="badge b-blue" style="font-size:.6rem">${t}</span>`).join(''):''}
+      </div>
+    </div>`).join('')}
+    ${filtered.length>50?`<div class="empty">+${filtered.length-50} repos de plus</div>`:''}`);
+}
+
+function rGHCommits(){
+  html('gh-tp-commits',`
+    <div class="sc-grid">${[
+      ghSc('Commits (30j)',N(GH.commits.length),'via events API','#58a6ff'),
+      ghSc('Repos touchés',N([...new Set(GH.commits.map(c=>c.repo))].length),'uniques','#3fb950'),
+    ].join('')}</div>
+    ${GH.commits.length?`<div style="max-height:600px;overflow-y:auto;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:16px">
+      ${GH.commits.slice(0,100).map(c=>`<div class="commit-item">
+        <a href="https://github.com/${c.repo}/commit/${c.sha}" target="_blank" class="commit-sha">${c.sha.substring(0,7)}</a>
+        <div style="flex:1"><div class="commit-msg">${esc(c.message.split('\n')[0].substring(0,100))}</div>
+        <div class="commit-author">${c.repo} · ${fmt(c.date)}</div></div>
+      </div>`).join('')}
+    </div>`:
+    `<div class="empty" style="background:#0d1117;border-color:#30363d">Aucun commit récent dans les events publics</div>`}`);
+}
+
+function rGHIssues(){
+  html('gh-tp-issues',`
+    <div class="sc-grid">${[
+      ghSc('Issues (events)',N(GH.issues.length),'activité récente','#f85149'),
+      ghSc('Ouvertes',N(GH.issues.filter(i=>i.state==='open').length),'','#3fb950'),
+      ghSc('Fermées',N(GH.issues.filter(i=>i.state==='closed').length),'','#8b949e'),
+    ].join('')}</div>
+    ${GH.issues.length?`<table class="tbl" style="background:#0d1117;border:1px solid #30363d;border-radius:6px">
+      <thead><tr><th>Titre</th><th>Repo</th><th>État</th><th>Action</th><th>Date</th></tr></thead>
+      <tbody>${GH.issues.slice(0,50).map(i=>`<tr>
+        <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><a href="${i.html_url}" target="_blank" style="color:#58a6ff">${esc(i.title||'—')}</a></td>
+        <td style="color:#8b949e;font-size:.7rem">${i.repo}</td>
+        <td><span class="badge ${i.state==='open'?'b-green':'b-gray'}">${i.state}</span></td>
+        <td><span class="badge b-blue">${i.action||'—'}</span></td>
+        <td style="color:#8b949e;font-size:.7rem">${fmt(i.date)}</td>
+      </tr>`).join('')}</tbody>
+    </table>`:
+    `<div class="empty" style="background:#0d1117;border-color:#30363d">Aucune activité issue récente</div>`}`);
+}
+
+function rGHPRs(){
+  html('gh-tp-prs',`
+    <div class="sc-grid">${[
+      ghSc('PRs (events)',N(GH.prs.length),'activité récente','#bc8cff'),
+      ghSc('Merged',N(GH.prs.filter(p=>p.merged_at).length),'fusionnées','#3fb950'),
+      ghSc('Ouvertes',N(GH.prs.filter(p=>p.state==='open').length),'','#58a6ff'),
+    ].join('')}</div>
+    ${GH.prs.length?`<table class="tbl" style="background:#0d1117;border:1px solid #30363d;border-radius:6px">
+      <thead><tr><th>Titre</th><th>Repo</th><th>État</th><th>+/-</th><th>Date</th></tr></thead>
+      <tbody>${GH.prs.slice(0,50).map(p=>`<tr>
+        <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><a href="${p.html_url||'#'}" target="_blank" style="color:#bc8cff">${esc(p.title||'—')}</a></td>
+        <td style="color:#8b949e;font-size:.7rem">${p.repo}</td>
+        <td><span class="badge ${p.merged_at?'b-pink':p.state==='open'?'b-green':'b-gray'}">${p.merged_at?'merged':p.state}</span></td>
+        <td style="font-size:.7rem"><span style="color:#3fb950">+${p.additions||0}</span> <span style="color:#f85149">-${p.deletions||0}</span></td>
+        <td style="color:#8b949e;font-size:.7rem">${fmt(p.date)}</td>
+      </tr>`).join('')}</tbody>
+    </table>`:
+    `<div class="empty" style="background:#0d1117;border-color:#30363d">Aucune activité PR récente</div>`}`);
+}
+
+function rGHStars(){
+  const sorted=[...GH.repos].sort((a,b)=>b.stargazers_count-a.stargazers_count).filter(r=>r.stargazers_count>0);
+  const totalStars=GH.repos.reduce((a,r)=>a+r.stargazers_count,0);
+  html('gh-tp-stars',`
+    <div class="sc-grid">${[
+      ghSc('Stars totales',N(totalStars),'tous repos','#e3b341'),
+      ghSc('Repos étoilés',N(sorted.length),'au moins 1 star','#f0883e'),
+      ghSc('Top repo',sorted[0]?N(sorted[0].stargazers_count):'0',sorted[0]?.name||'—','#58a6ff'),
+    ].join('')}</div>
+    <div class="bc" style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:16px">
+      ${sorted.slice(0,20).map(r=>`<div class="bc-row">
+        <div class="bc-lbl" style="color:#58a6ff" title="${r.name}">${r.name}</div>
+        <div class="bc-track"><div class="bc-fill" style="width:${totalStars>0?(r.stargazers_count/sorted[0].stargazers_count*100).toFixed(1):0}%;background:#e3b341"></div></div>
+        <div class="bc-num" style="color:#e3b341">⭐ ${N(r.stargazers_count)}</div>
+      </div>`).join('')}
+    </div>`);
+}
+
+function rGHContrib(){
+  // Extract unique contributors from commit events
+  const contribs={};
+  GH.events.filter(e=>e.type==='PushEvent').forEach(e=>{
+    (e.payload.commits||[]).forEach(c=>{
+      const a=c.author?.name||'Unknown';
+      if(!contribs[a]) contribs[a]={name:a,commits:0,repos:new Set()};
+      contribs[a].commits++;contribs[a].repos.add(e.repo.name);
+    });
+  });
+  const list=Object.values(contribs).map(c=>({...c,repos:c.repos.size})).sort((a,b)=>b.commits-a.commits);
+  html('gh-tp-contrib',`
+    <div class="sc-grid">${[
+      ghSc('Contributeurs uniques',N(list.length),'dans les events récents','#3fb950'),
+      ghSc('Commits analysés',N(GH.commits.length),'30 derniers jours','#58a6ff'),
+    ].join('')}</div>
+    ${list.length?`<table class="tbl" style="background:#0d1117;border:1px solid #30363d;border-radius:6px">
+      <thead><tr><th>#</th><th>Contributeur</th><th>Commits</th><th>Repos</th></tr></thead>
+      <tbody>${list.slice(0,50).map((c,i)=>`<tr>
+        <td style="color:#8b949e">${i+1}</td>
+        <td style="font-weight:600;color:#f0f6fc">${c.name}</td>
+        <td><span style="color:#3fb950;font-weight:700">${c.commits}</span></td>
+        <td style="color:#8b949e">${c.repos} repo${c.repos>1?'s':''}</td>
+      </tr>`).join('')}</tbody>
+    </table>`:
+    `<div class="empty" style="background:#0d1117;border-color:#30363d">Aucun contributeur trouvé dans les events récents</div>`}`);
+}
+
+function rGHActivity(){
+  const typeLabels={PushEvent:'📦 Push',CreateEvent:'✨ Création',DeleteEvent:'🗑 Suppression',IssuesEvent:'⚠ Issue',PullRequestEvent:'🔀 Pull Request',WatchEvent:'⭐ Star donné',ForkEvent:'🍴 Fork',IssueCommentEvent:'💬 Commentaire',ReleaseEvent:'🚀 Release',PublicEvent:'🌐 Rendu public',MemberEvent:'👥 Membre',CommitCommentEvent:'💬 Commit comment'};
+  const byType={};GH.events.forEach(e=>{byType[e.type]=(byType[e.type]||0)+1});
+  html('gh-tp-activity',`
+    <div class="sc-grid">${[
+      ghSc('Événements (30j)',N(GH.events.length),'activité publique','#58a6ff'),
+      ghSc('Types différents',N(Object.keys(byType).length),'','#3fb950'),
+      ghSc('Repos actifs',N([...new Set(GH.events.map(e=>e.repo?.name))].length),'','#f0883e'),
+    ].join('')}</div>
+    <div class="two">
+      <div class="box" style="background:#0d1117;border-color:#30363d">
+        <div class="box-title" style="color:#8b949e">Répartition par type</div>
+        <div class="bc">${Object.entries(byType).sort((a,b)=>b[1]-a[1]).map(([t,v],i)=>`<div class="bc-row"><div class="bc-lbl">${typeLabels[t]||t}</div><div class="bc-track"><div class="bc-fill" style="width:${(v/GH.events.length*100).toFixed(1)}%;background:${['#58a6ff','#3fb950','#e3b341','#f85149','#bc8cff','#f0883e','#58a6ff'][i%7]}"></div></div><div class="bc-num">${v}</div></div>`).join('')}</div>
+      </div>
+      <div class="box" style="background:#0d1117;border-color:#30363d">
+        <div class="box-title" style="color:#8b949e">Repos les plus actifs</div>
+        <div class="bc">${Object.entries(GH.events.reduce((a,e)=>{a[e.repo?.name]=(a[e.repo?.name]||0)+1;return a},{})).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([r,v],i)=>`<div class="bc-row"><div class="bc-lbl" title="${r}" style="color:#58a6ff">${r.split('/')[1]||r}</div><div class="bc-track"><div class="bc-fill" style="width:${(v/GH.events.length*100).toFixed(1)}%;background:#58a6ff"></div></div><div class="bc-num">${v}</div></div>`).join('')}</div>
+      </div>
+    </div>
+    <div class="box" style="background:#0d1117;border-color:#30363d">
+      <div class="box-title" style="color:#8b949e">Flux d'activité récent</div>
+      <div style="max-height:400px;overflow-y:auto">${GH.events.slice(0,50).map(e=>`<div class="activity-event">
+        <div class="ev-icon">${(typeLabels[e.type]||'🔵').substring(0,2)}</div>
+        <div class="ev-body"><strong style="color:#f0f6fc">${typeLabels[e.type]||e.type}</strong> sur <a href="https://github.com/${e.repo?.name}" target="_blank" style="color:#58a6ff">${e.repo?.name||'—'}</a>
+          ${e.type==='PushEvent'?`<br><span style="color:#8b949e;font-size:.7rem">${e.payload.commits?.length||0} commit(s) · "${e.payload.commits?.[0]?.message?.substring(0,60)||''}"</span>`:''}
+          ${e.type==='IssuesEvent'?`<br><span style="color:#8b949e;font-size:.7rem">${e.payload.action} : "${e.payload.issue?.title?.substring(0,60)||''}"</span>`:''}
+          ${e.type==='PullRequestEvent'?`<br><span style="color:#8b949e;font-size:.7rem">${e.payload.action} : "${e.payload.pull_request?.title?.substring(0,60)||''}"</span>`:''}
+        </div>
+        <div class="ev-time">${ago(e.created_at)}</div>
+      </div>`).join('')}</div>
+    </div>`);
+}
+
+function dlGHRepos(){dl('github-repos.csv','Nom,Stars,Forks,Issues,Langue,Date\n'+GH.repos.map(r=>`"${r.full_name}",${r.stargazers_count},${r.forks_count},${r.open_issues_count},"${r.language||''}","${r.updated_at}"`).join('\n'))}
+</script>
+</body>
+</html>
